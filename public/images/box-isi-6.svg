@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F9EFE4"/>
+      <stop offset="100%" stop-color="#EAD6C0"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="242" rx="95" ry="14" fill="#4A2C2A" opacity="0.1"/>
+  
+      <rect x="102" y="88" width="196" height="132" rx="22" fill="#FFFFFF" stroke="#4A2C2A" stroke-width="5"/>
+      
+          <circle cx="152" cy="132" r="24" fill="#4A2C2A"/><circle cx="152" cy="132" r="8" fill="#FFF"/>
+          <circle cx="200" cy="132" r="24" fill="#E06D1B"/><circle cx="200" cy="132" r="8" fill="#FFF"/>
+          <circle cx="248" cy="132" r="24" fill="#6A994E"/><circle cx="248" cy="132" r="8" fill="#FFF"/>
+          <circle cx="176" cy="180" r="24" fill="#9E2A2B"/><circle cx="176" cy="180" r="8" fill="#FFF"/>
+          <circle cx="226" cy="180" r="24" fill="#B08968"/><circle cx="226" cy="180" r="8" fill="#FFF"/>
+        
+    
+  <text x="200" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#4A2C2A" opacity="0.78">tuku.donat • Box Isi 6</text>
+</svg>

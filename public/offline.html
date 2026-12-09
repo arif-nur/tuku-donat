@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — tuku.donat</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #faf8f5;
+        color: #2d1817;
+        display: flex;
+        min-height: 100vh;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      .card {
+        max-width: 340px;
+        background: #fff;
+        border: 1px solid #efe8df;
+        border-radius: 24px;
+        padding: 28px 20px;
+        box-shadow: 0 10px 30px -10px rgba(74, 44, 42, 0.15);
+      }
+      .badge {
+        display: inline-block;
+        background: #e06d1b;
+        color: #fff;
+        font-weight: 800;
+        font-size: 13px;
+        padding: 6px 12px;
+        border-radius: 999px;
+      }
+      h1 {
+        font-size: 18px;
+        margin: 14px 0 8px;
+      }
+      p {
+        font-size: 13px;
+        color: #6b5e59;
+        line-height: 1.5;
+      }
+      button {
+        margin-top: 16px;
+        background: #4a2c2a;
+        color: #fff;
+        border: none;
+        padding: 12px 20px;
+        border-radius: 14px;
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <span class="badge">tuku.donat</span>
+      <h1>Koneksi Internet Terputus</h1>
+      <p>
+        Kamu sedang offline. Periksa sinyal Wi-Fi atau data seluler, lalu muat
+        ulang aplikasi untuk lanjut pesan donat hangat.
+      </p>
+      <button onclick="window.location.reload()">Coba Muat Ulang</button>
+    </div>
+  </body>
+</html>

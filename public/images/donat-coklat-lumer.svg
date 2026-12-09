@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFF3E8"/>
+      <stop offset="100%" stop-color="#F6DEC8"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="242" rx="95" ry="14" fill="#4A2C2A" opacity="0.1"/>
+  
+      <ellipse cx="200" cy="160" rx="92" ry="74" fill="#D9A066"/>
+      <ellipse cx="200" cy="138" rx="82" ry="54" fill="#4A2C2A"/>
+      <path d="M150 155 Q175 182 200 158 Q225 185 250 150" fill="#4A2C2A"/>
+      <circle cx="200" cy="110" r="14" fill="#E06D1B" opacity="0.9"/>
+      <path d="M152 115 Q180 96 212 100" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.35" fill="none"/>
+    
+  <text x="200" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#4A2C2A" opacity="0.78">tuku.donat • Coklat Lumer</text>
+</svg>
