@@ -8,6 +8,7 @@ import { Product } from "@/types";
 import { ProductCard } from "@/components/ProductCard";
 import { ProductDetailSheet } from "@/components/ProductDetailSheet";
 import { OutletSelectorModal } from "@/components/OutletSelectorModal";
+import { BundleSelectorModal } from "@/components/BundleSelectorModal";
 
 const CATEGORY_KEYS = [
   "all",
@@ -27,6 +28,7 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [outletModalOpen, setOutletModalOpen] = useState(false);
+  const [bundleModalOpen, setBundleModalOpen] = useState(false);
 
   const currentOutlet =
     OUTLETS.find((o) => o.id === selectedOutletId) || OUTLETS[0];
@@ -102,6 +104,26 @@ export default function MenuPage() {
 
       {/* Product Grid */}
       <div className="p-4">
+        <button
+          type="button"
+          onClick={() => setBundleModalOpen(true)}
+          className="mb-4 flex w-full items-center justify-between rounded-3xl bg-gradient-to-r from-espresso to-caramel p-4 text-left text-white shadow-card"
+        >
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-200">
+              Paket Bundling 10K
+            </p>
+            <p className="mt-1 text-sm font-extrabold">
+              Pilih tepat 3 varian donat
+            </p>
+            <p className="mt-1 text-xs text-white/80">
+              Kombinasi bebas — Rp10.000 per paket
+            </p>
+          </div>
+          <span className="rounded-full bg-white px-3 py-2 text-xs font-extrabold text-espresso">
+            Pilih Paket
+          </span>
+        </button>
         {filteredProducts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-cream-border bg-white p-8 text-center">
             <p className="text-sm font-bold text-espresso">
@@ -138,6 +160,10 @@ export default function MenuPage() {
       <OutletSelectorModal
         open={outletModalOpen}
         onClose={() => setOutletModalOpen(false)}
+      />
+      <BundleSelectorModal
+        open={bundleModalOpen}
+        onClose={() => setBundleModalOpen(false)}
       />
     </div>
   );

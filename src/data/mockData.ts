@@ -176,42 +176,14 @@ export const OUTLETS: Outlet[] = [
   },
 ];
 
-export const VOUCHERS: Voucher[] = [
-  {
-    id: "v-tukubaru",
-    code: "TUKUBARU",
-    title: "Diskon Member Baru Rp5.000",
-    description: "Berlaku untuk pembelian minimal Rp20.000 semua menu donat.",
-    discountAmount: 5000,
-    minPurchase: 20000,
-    validUntil: "31 Des 2026",
-  },
-  {
-    id: "v-hematbox",
-    code: "HEMATBOX",
-    title: "Potongan Box Rame-Rame Rp8.000",
-    description: "Khusus total belanja minimal Rp40.000 (Pick-up & Delivery).",
-    discountAmount: 8000,
-    minPurchase: 40000,
-    validUntil: "31 Des 2026",
-  },
-];
+export const VOUCHERS: Voucher[] = [];
 
 export const PROMO_BANNERS: PromoBanner[] = [
   {
     id: "promo-1",
-    title: "tuku.donat Mulai Rp4.000-an!",
-    subtitle: "7 varian rasa favorit: Red Velvet, Chococrunchy, Tiramisu, Oreo & lainnya",
-    badge: "BEST SELLER",
-    voucherCode: "TUKUBARU",
-    bgClass: "from-[#4A2C2A] via-[#6B3F3B] to-[#9B5035]",
-  },
-  {
-    id: "promo-2",
-    title: "Box Isi 6 Cuma Rp22.000",
-    subtitle: "Pakai kode HEMATBOX buat potongan ekstra Rp8.000",
+    title: "Paket Bundling 10K",
+    subtitle: "Pilih 3 donat dengan varian bebas hanya Rp10.000",
     badge: "PAKET HEMAT",
-    voucherCode: "HEMATBOX",
-    bgClass: "from-[#C95D12] via-[#E06D1B] to-[#F3933B]",
+    bgClass: "from-[#4A2C2A] via-[#6B3F3B] to-[#9B5035]",
   },
 ];

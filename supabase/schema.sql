@@ -40,6 +40,11 @@ create table if not exists public.orders (
   created_at timestamptz not null default now()
 );
 
+-- Migration-safe additions for UID, payment verification, and bundle orders.
+alter table public.orders add column if not exists customer_uid text;
+alter table public.orders add column if not exists payment_status text not null default 'belum_dibayar';
+alter table public.orders add column if not exists bundle_items jsonb not null default '[]'::jsonb;
+
 -- Index untuk mempercepat tampilan antrean kasir
 create index if not exists idx_orders_created_at on public.orders (created_at desc);
 create index if not exists idx_orders_status on public.orders (status);

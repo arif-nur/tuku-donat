@@ -6,7 +6,6 @@ import {
   INITIAL_DONUT_FLAVORS,
   INITIAL_PRODUCTS,
   OUTLETS,
-  VOUCHERS,
 } from "@/data/mockData";
 import { getTierInfo } from "@/lib/utils";
 import {
@@ -43,7 +42,6 @@ interface AppState {
   orderType: OrderType;
   selectedOutletId: string;
   cart: CartItem[];
-  appliedVoucherCode: string | null;
   orders: Order[];
   member: MemberProfile;
 
@@ -54,10 +52,10 @@ interface AppState {
   setOrderType: (type: OrderType) => void;
   setSelectedOutlet: (outletId: string) => void;
   addToCart: (item: Omit<CartItem, "cartId">) => void;
+  addBundleToCart: (selections: Record<string, number>, quantity?: number) => boolean;
   updateCartQty: (cartId: string, delta: number) => void;
   removeFromCart: (cartId: string) => void;
   clearCart: () => void;
-  applyVoucher: (code: string | null) => { ok: boolean; message: string };
   createOrder: (input: CreateOrderInput) => Order | null;
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
   reorderFromHistory: (orderId: string) => void;
@@ -106,7 +104,6 @@ export const useAppStore = create<AppState>()(
       orderType: "pickup",
       selectedOutletId: OUTLETS[0].id,
       cart: [],
-      appliedVoucherCode: null,
       orders: [],
       member: DEFAULT_MEMBER,
 
@@ -143,6 +140,47 @@ export const useAppStore = create<AppState>()(
           };
         }),
 
+      addBundleToCart: (selections, quantity = 1) => {
+        const state = get();
+        const totalSelections = Object.values(selections).reduce(
+          (sum, count) => sum + count,
+          0
+        );
+        if (totalSelections !== 3) return false;
+
+        const bundleProduct: Product = {
+          id: "bundle-10k",
+          name: "Paket Bundling 10K",
+          description: "Paket 3 donat dengan varian pilihan.",
+          price: 10000,
+          category: "box-hemat",
+          image: "/images/box-isi-6.svg",
+          isAvailable: true,
+          stock: 999,
+          toppings: [],
+        };
+
+        const cartId = `bundle-10k-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 6)}`;
+        set({
+          cart: [
+            ...state.cart,
+            {
+              cartId,
+              product: bundleProduct,
+              quantity: Math.max(1, quantity),
+              itemKind: "bundle",
+              bundleSelections: selections,
+              selectedToppings: [],
+              unitPrice: 10000,
+              totalPrice: 10000 * Math.max(1, quantity),
+            },
+          ],
+        });
+        return true;
+      },
+
       updateCartQty: (cartId, delta) =>
         set((state) => {
           const updated = state.cart
@@ -165,61 +203,55 @@ export const useAppStore = create<AppState>()(
           cart: state.cart.filter((item) => item.cartId !== cartId),
         })),
 
-      clearCart: () => set({ cart: [], appliedVoucherCode: null }),
-
-      applyVoucher: (code) => {
-        if (!code) {
-          set({ appliedVoucherCode: null });
-          return { ok: true, message: "Voucher dilepas." };
-        }
-        const normalized = code.trim().toUpperCase();
-        const voucher = VOUCHERS.find((v) => v.code === normalized);
-        if (!voucher) {
-          return { ok: false, message: "Kode voucher tidak ditemukan." };
-        }
-        const subtotal = get().cart.reduce(
-          (sum, item) => sum + item.totalPrice,
-          0
-        );
-        if (subtotal < voucher.minPurchase) {
-          return {
-            ok: false,
-            message: `Minimal belanja Rp${voucher.minPurchase.toLocaleString(
-              "id-ID"
-            )} untuk pakai ${voucher.code}.`,
-          };
-        }
-        set({ appliedVoucherCode: voucher.code });
-        return {
-          ok: true,
-          message: `Voucher ${voucher.code} berhasil dipakai!`,
-        };
-      },
+      clearCart: () => set({ cart: [] }),
 
       createOrder: (input) => {
         const state = get();
         if (state.cart.length === 0) return null;
+        if (!state.authUser) return null;
+
+        for (const item of state.cart) {
+          if (item.itemKind === "bundle" && item.bundleSelections) {
+            for (const [productId, count] of Object.entries(
+              item.bundleSelections
+            )) {
+              const product = state.products.find((p) => p.id === productId);
+              if (
+                !product ||
+                !product.isAvailable ||
+                product.stock < count * item.quantity
+              ) {
+                return null;
+              }
+            }
+          } else {
+            const product = state.products.find(
+              (p) => p.id === item.product.id
+            );
+            if (
+              !product ||
+              !product.isAvailable ||
+              product.stock < item.quantity
+            ) {
+              return null;
+            }
+          }
+        }
 
         const outlet =
           OUTLETS.find((o) => o.id === state.selectedOutletId) || OUTLETS[0];
         const subtotal = state.cart.reduce((sum, i) => sum + i.totalPrice, 0);
         const deliveryFee = state.orderType === "delivery" ? 10000 : 0;
 
-        const voucher = state.appliedVoucherCode
-          ? VOUCHERS.find((v) => v.code === state.appliedVoucherCode)
-          : undefined;
-        const discount =
-          voucher && subtotal >= voucher.minPurchase
-            ? voucher.discountAmount
-            : 0;
-
-        const total = Math.max(0, subtotal + deliveryFee - discount);
+        const discount = 0;
+        const total = Math.max(0, subtotal + deliveryFee);
         const pointsEarned = Math.max(5, Math.floor(total / 2000));
         const orderNumber = `TKD-${Math.floor(1000 + Math.random() * 9000)}`;
 
         const newOrder: Order = {
           id: `ord-${Date.now()}`,
           orderNumber,
+          customerUid: state.authUser?.uid,
           items: state.cart,
           orderType: state.orderType,
           outlet,
@@ -231,7 +263,11 @@ export const useAppStore = create<AppState>()(
           subtotal,
           deliveryFee,
           discount,
-          voucherCode: discount > 0 ? voucher?.code : null,
+          voucherCode: null,
+          paymentStatus:
+            input.paymentMethod === "cash"
+              ? "tunai"
+              : "belum_dibayar",
           total,
           pointsEarned,
           status: "menunggu",
@@ -244,7 +280,28 @@ export const useAppStore = create<AppState>()(
         set((prev) => ({
           orders: [newOrder, ...prev.orders],
           cart: [],
-          appliedVoucherCode: null,
+          products: prev.products.map((product) => {
+            const matchingItems = state.cart.filter(
+              (item) =>
+                item.itemKind !== "bundle" && item.product.id === product.id
+            );
+            const singleQty = matchingItems.reduce(
+              (sum, item) => sum + item.quantity,
+              0
+            );
+            const bundleQty = state.cart.reduce((sum, item) => {
+              if (!item.bundleSelections) return sum;
+              return sum + (item.bundleSelections[product.id] ?? 0) * item.quantity;
+            }, 0);
+            const soldQty = singleQty + bundleQty;
+            if (soldQty <= 0) return product;
+            const stock = Math.max(0, product.stock - soldQty);
+            return {
+              ...product,
+              stock,
+              isAvailable: stock > 0,
+            };
+          }),
           member: {
             ...prev.member,
             name: input.customerName || prev.member.name,
@@ -263,6 +320,14 @@ export const useAppStore = create<AppState>()(
           },
         }));
 
+        for (const product of get().products) {
+          const originallyHadStock = state.products.find(
+            (item) => item.id === product.id
+          );
+          if (originallyHadStock?.stock !== product.stock) {
+            void syncProductStockToSupabase(product);
+          }
+        }
         void syncOrderToSupabase(newOrder);
         return newOrder;
       },

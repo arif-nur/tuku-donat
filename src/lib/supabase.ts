@@ -26,6 +26,7 @@ export async function syncOrderToSupabase(order: Order): Promise<void> {
     await client.from("orders").insert({
       id: order.id,
       order_number: order.orderNumber,
+      customer_uid: order.customerUid ?? null,
       outlet_id: order.outlet.id,
       outlet_name: order.outlet.name,
       order_type: order.orderType,
@@ -34,6 +35,7 @@ export async function syncOrderToSupabase(order: Order): Promise<void> {
       customer_phone: order.customerPhone,
       address: order.address ?? null,
       payment_method: order.paymentMethod,
+      payment_status: order.paymentStatus ?? "belum_dibayar",
       items: order.items,
       subtotal: order.subtotal,
       delivery_fee: order.deliveryFee,

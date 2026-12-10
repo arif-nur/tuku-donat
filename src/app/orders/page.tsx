@@ -25,7 +25,14 @@ const STEPS: { key: OrderStatus; label: string; icon: typeof Clock }[] = [
 
 export default function OrdersPage() {
   const router = useRouter();
-  const orders = useAppStore((s) => s.orders);
+  const authUser = useAppStore((s) => s.authUser);
+  const allOrders = useAppStore((s) => s.orders);
+  const orders = allOrders.filter(
+    (order) =>
+      !authUser
+        ? !order.customerUid
+        : !order.customerUid || order.customerUid === authUser.uid
+  );
   const reorderFromHistory = useAppStore((s) => s.reorderFromHistory);
   const [tab, setTab] = useState<"active" | "history">("active");
 

@@ -59,6 +59,8 @@ export interface CartItem {
   cartId: string;
   product: Product;
   quantity: number;
+  itemKind?: "single" | "bundle";
+  bundleSelections?: Record<string, number>;
   selectedVariant?: VariantOption;
   selectedFlavors?: Record<string, number>;
   selectedToppings: ToppingOption[];
@@ -70,13 +72,21 @@ export interface CartItem {
 }
 
 export type OrderType = "pickup" | "delivery";
-export type PaymentMethod = "qris" | "transfer" | "cashier";
-export type OrderStatus = "menunggu" | "disiapkan" | "siap" | "selesai";
+export type PaymentMethod = "qris" | "transfer" | "cash";
+export type OrderStatus =
+  | "menunggu"
+  | "menunggu_pembayaran"
+  | "menunggu_verifikasi"
+  | "disiapkan"
+  | "siap"
+  | "selesai"
+  | "dibatalkan";
 export type MenuLayoutMode = "grid" | "list";
 
 export interface Order {
   id: string;
   orderNumber: string;
+  customerUid?: string;
   items: CartItem[];
   orderType: OrderType;
   outlet: Outlet;
@@ -85,6 +95,7 @@ export interface Order {
   customerPhone: string;
   address?: string;
   paymentMethod: PaymentMethod;
+  paymentStatus?: "belum_dibayar" | "menunggu_verifikasi" | "sudah_dibayar" | "ditolak" | "tunai";
   subtotal: number;
   deliveryFee: number;
   discount: number;

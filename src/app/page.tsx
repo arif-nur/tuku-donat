@@ -5,14 +5,12 @@ import Link from "next/link";
 import {
   MapPin,
   QrCode,
-  TicketPercent,
+  Package,
   ChevronRight,
   Store,
   Bike,
   RotateCcw,
   Sparkles,
-  Copy,
-  Check,
 } from "lucide-react";
 import { OUTLETS, PROMO_BANNERS } from "@/data/mockData";
 import { useAppStore } from "@/store/useAppStore";
@@ -35,7 +33,6 @@ export default function HomePage() {
   const [outletModalOpen, setOutletModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const currentOutlet =
     OUTLETS.find((o) => o.id === selectedOutletId) || OUTLETS[0];
@@ -44,12 +41,6 @@ export default function HomePage() {
     (p) => p.isFavorite || p.category === "best-seller"
   );
   const lastOrder = orders[0];
-
-  const handleCopyVoucher = (code: string) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 1800);
-  };
 
   return (
     <div className="space-y-5 pb-8">
@@ -73,9 +64,9 @@ export default function HomePage() {
           <Link
             href="/account"
             className="flex h-9 w-9 items-center justify-center rounded-full border border-cream-border bg-white text-espresso shadow-sm"
-            aria-label="Voucher Saya"
+            aria-label="Paket Bundling"
           >
-            <TicketPercent className="h-4 w-4 text-caramel" />
+            <Package className="h-4 w-4 text-caramel" />
           </Link>
           <button
             onClick={() => setQrModalOpen(true)}
@@ -182,11 +173,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Promo Banner Carousel */}
+      {/* Official Bundle Carousel */}
       <section>
         <div className="mb-2.5 flex items-center justify-between px-4">
           <h2 className="text-sm font-extrabold text-espresso">
-            Promo Spesial Buat Kamu
+            Paket Resmi Tuku Donat
           </h2>
           <Link
             href="/menu"
@@ -208,25 +199,6 @@ export default function HomePage() {
                 {banner.title}
               </h3>
               <p className="mt-1 text-xs text-white/85">{banner.subtitle}</p>
-              {banner.voucherCode && (
-                <button
-                  type="button"
-                  onClick={() => handleCopyVoucher(banner.voucherCode!)}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-[11px] font-bold text-espresso shadow-sm"
-                >
-                  {copiedCode === banner.voucherCode ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      Kode {banner.voucherCode} Disalin!
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5 text-caramel" />
-                      Salin Kode: {banner.voucherCode}
-                    </>
-                  )}
-                </button>
-              )}
             </div>
           ))}
         </div>

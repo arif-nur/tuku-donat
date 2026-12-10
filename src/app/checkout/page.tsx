@@ -15,11 +15,10 @@ import {
   Wallet,
   Banknote,
   Check,
-  X,
   MessageCircle,
   Lock,
 } from "lucide-react";
-import { OUTLETS, VOUCHERS } from "@/data/mockData";
+import { OUTLETS } from "@/data/mockData";
 import { useAppStore } from "@/store/useAppStore";
 import {
   buildWhatsAppOrderUrl,
@@ -36,11 +35,9 @@ export default function CheckoutPage() {
   const orderType = useAppStore((s) => s.orderType);
   const setOrderType = useAppStore((s) => s.setOrderType);
   const selectedOutletId = useAppStore((s) => s.selectedOutletId);
-  const appliedVoucherCode = useAppStore((s) => s.appliedVoucherCode);
   const member = useAppStore((s) => s.member);
   const updateCartQty = useAppStore((s) => s.updateCartQty);
   const removeFromCart = useAppStore((s) => s.removeFromCart);
-  const applyVoucher = useAppStore((s) => s.applyVoucher);
   const createOrder = useAppStore((s) => s.createOrder);
 
   const [pickupTime, setPickupTime] = useState("Secepatnya (~15 menit)");
@@ -48,35 +45,15 @@ export default function CheckoutPage() {
   const [customerPhone, setCustomerPhone] = useState(member.phone);
   const [address, setAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("qris");
-  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
-  const [manualVoucher, setManualVoucher] = useState("");
-  const [voucherMsg, setVoucherMsg] = useState<string | null>(null);
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
 
   const outlet = OUTLETS.find((o) => o.id === selectedOutletId) || OUTLETS[0];
   const subtotal = cart.reduce((sum, item) => sum + item.totalPrice, 0);
   const deliveryFee = orderType === "delivery" ? 10000 : 0;
 
-  const activeVoucher = appliedVoucherCode
-    ? VOUCHERS.find((v) => v.code === appliedVoucherCode)
-    : undefined;
-  const discount =
-    activeVoucher && subtotal >= activeVoucher.minPurchase
-      ? activeVoucher.discountAmount
-      : 0;
-  const total = Math.max(0, subtotal + deliveryFee - discount);
+  const discount = 0;
+  const total = Math.max(0, subtotal + deliveryFee);
   const estimatedPoints = Math.max(5, Math.floor(total / 2500));
-
-  const handleApplyCode = (code: string) => {
-    const res = applyVoucher(code);
-    setVoucherMsg(res.message);
-    if (res.ok) {
-      setTimeout(() => {
-        setVoucherModalOpen(false);
-        setVoucherMsg(null);
-      }, 650);
-    }
-  };
 
   const handleSubmitOrder = () => {
     if (cart.length === 0) return;
@@ -340,34 +317,21 @@ export default function CheckoutPage() {
           </div>
         </section>
 
-        {/* Voucher Selector */}
+        {/* Official Bundle Summary */}
         <section className="rounded-3xl border border-cream-border bg-white p-4 shadow-card">
-          <button
-            type="button"
-            onClick={() => setVoucherModalOpen(true)}
-            className="flex w-full items-center justify-between text-left"
-          >
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-caramel-soft text-caramel">
-                <TicketPercent className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-espresso">
-                  {activeVoucher
-                    ? `Voucher ${activeVoucher.code} Terpasang`
-                    : "Pakai Voucher Promo"}
-                </p>
-                <p className="text-[11px] text-stone-500">
-                  {activeVoucher && discount > 0
-                    ? `Hemat ${formatRupiah(discount)}`
-                    : "Pilih kupon diskon agar lebih hemat"}
-                </p>
-              </div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-caramel-soft text-caramel">
+              <TicketPercent className="h-5 w-5" />
             </div>
-            <span className="text-xs font-bold text-caramel">
-              {activeVoucher ? "Ganti" : "Pilih"}
-            </span>
-          </button>
+            <div>
+              <p className="text-xs font-bold text-espresso">
+                Paket Bundling 10K
+              </p>
+              <p className="text-[11px] text-stone-500">
+                Satu paket berisi tepat 3 donat
+              </p>
+            </div>
+          </div>
         </section>
 
         {/* Payment Method */}
@@ -388,8 +352,8 @@ export default function CheckoutPage() {
                 icon: Wallet,
               },
               {
-                id: "cashier" as const,
-                label: "Bayar di Kasir Outlet",
+                id: "cash" as const,
+                label: "Tunai saat pengambilan",
                 icon: Banknote,
               },
             ].map((m) => {
@@ -467,79 +431,6 @@ export default function CheckoutPage() {
         </button>
       </div>
 
-      {/* Voucher Modal */}
-      {voucherModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55">
-          <div className="animate-slide-up w-full max-w-[430px] rounded-t-3xl bg-cream p-5 pb-8">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold text-espresso">
-                Pilih Voucher Promo
-              </h3>
-              <button
-                onClick={() => setVoucherModalOpen(false)}
-                className="rounded-full bg-white p-1.5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mb-3 flex gap-2">
-              <input
-                type="text"
-                value={manualVoucher}
-                onChange={(e) => setManualVoucher(e.target.value)}
-                placeholder="Masukkan kode promo (misal: TUKUBARU)"
-                className="flex-1 rounded-xl border border-cream-border bg-white px-3 py-2 text-xs uppercase outline-none focus:border-caramel"
-              />
-              <button
-                type="button"
-                onClick={() => handleApplyCode(manualVoucher)}
-                className="rounded-xl bg-espresso px-4 py-2 text-xs font-bold text-white"
-              >
-                Pakai
-              </button>
-            </div>
-
-            {voucherMsg && (
-              <p className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                {voucherMsg}
-              </p>
-            )}
-
-            <div className="space-y-2.5">
-              {VOUCHERS.map((v) => {
-                const eligible = subtotal >= v.minPurchase;
-                return (
-                  <div
-                    key={v.id}
-                    className="flex items-center justify-between rounded-2xl border border-cream-border bg-white p-3"
-                  >
-                    <div className="pr-3">
-                      <span className="rounded bg-caramel-soft px-2 py-0.5 font-mono text-[10px] font-bold text-caramel">
-                        {v.code}
-                      </span>
-                      <p className="mt-1 text-xs font-bold text-espresso">
-                        {v.title}
-                      </p>
-                      <p className="text-[11px] text-stone-500">
-                        {v.description}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={!eligible}
-                      onClick={() => handleApplyCode(v.code)}
-                      className="shrink-0 rounded-xl bg-caramel px-3 py-1.5 text-xs font-bold text-white disabled:bg-stone-200 disabled:text-stone-400"
-                    >
-                      Pakai
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
