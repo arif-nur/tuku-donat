@@ -10,13 +10,7 @@ import { ProductDetailSheet } from "@/components/ProductDetailSheet";
 import { OutletSelectorModal } from "@/components/OutletSelectorModal";
 import { BundleSelectorModal } from "@/components/BundleSelectorModal";
 
-const CATEGORY_KEYS = [
-  "all",
-  "best-seller",
-  "donat",
-  "box-hemat",
-  "minuman",
-];
+const CATEGORY_KEYS = ["all", "best-seller", "donat", "minuman"];
 
 export default function MenuPage() {
   const products = useAppStore((s) => s.products);
@@ -75,7 +69,7 @@ export default function MenuPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari donat lumer, box hemat, atau kopi..."
+            placeholder="Cari varian donat tuku.donat..."
             className="w-full rounded-2xl border border-cream-border bg-white py-2.5 pl-10 pr-4 text-xs text-espresso outline-none focus:border-caramel"
           />
         </div>
@@ -95,7 +89,7 @@ export default function MenuPage() {
                     : "border border-cream-border bg-white text-stone-600 hover:border-espresso/40"
                 }`}
               >
-                {CATEGORY_LABELS[key]}
+                {CATEGORY_LABELS[key] || key}
               </button>
             );
           })}
@@ -120,10 +114,11 @@ export default function MenuPage() {
               Kombinasi bebas — Rp10.000 per paket
             </p>
           </div>
-          <span className="rounded-full bg-white px-3 py-2 text-xs font-extrabold text-espresso">
+          <span className="shrink-0 rounded-full bg-white px-3 py-2 text-xs font-extrabold text-espresso">
             Pilih Paket
           </span>
         </button>
+
         {filteredProducts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-cream-border bg-white p-8 text-center">
             <p className="text-sm font-bold text-espresso">

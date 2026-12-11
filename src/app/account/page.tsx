@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   QrCode,
-  TicketPercent,
   ShieldCheck,
   MessageCircle,
   Sparkles,
@@ -12,24 +11,33 @@ import {
   ChevronRight,
   LogIn,
   LogOut,
+  Package,
 } from "lucide-react";
 import { signOut } from "firebase/auth";
 import { getFirebaseAuth } from "@/lib/firebase";
-import { VOUCHERS } from "@/data/mockData";
 import { useAppStore } from "@/store/useAppStore";
-import { getTierInfo } from "@/lib/utils";
+import { formatRupiah, getTierInfo } from "@/lib/utils";
 import { MemberQrModal } from "@/components/MemberQrModal";
 
 export default function AccountPage() {
   const authUser = useAppStore((s) => s.authUser);
   const logoutUser = useAppStore((s) => s.logoutUser);
   const member = useAppStore((s) => s.member);
+  const allOrders = useAppStore((s) => s.orders);
   const updateMemberProfile = useAppStore((s) => s.updateMemberProfile);
 
   const [name, setName] = useState(member.name);
   const [phone, setPhone] = useState(member.phone);
   const [saved, setSaved] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+
+  const myOrders = authUser
+    ? allOrders.filter((o) => o.customerUid === authUser.uid)
+    : [];
+  const completedCount = myOrders.filter((o) => o.status === "selesai").length;
+  const totalSpent = myOrders
+    .filter((o) => o.status !== "dibatalkan" && o.paymentStatus === "sudah_dibayar")
+    .reduce((sum, o) => sum + o.total, 0);
 
   const tierInfo = getTierInfo(member.points);
   const waNumber =
@@ -84,6 +92,9 @@ export default function AccountPage() {
               Login Aktif {authUser.isDemo ? "(Demo Lokal)" : "(Firebase)"}
             </p>
             <p className="text-[11px] text-emerald-700">{authUser.email}</p>
+            <p className="font-mono text-[10px] text-emerald-600">
+              UID: {authUser.uid.slice(0, 12)}...
+            </p>
           </div>
           <button
             type="button"
@@ -119,11 +130,36 @@ export default function AccountPage() {
           </button>
         </div>
 
-        <div className="mt-4 flex items-center justify-between rounded-2xl bg-black/20 px-4 py-2.5 text-xs">
-          <span>Total Donat Poin</span>
-          <span className="text-base font-extrabold text-amber-300">
-            {member.points} Poin
-          </span>
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-black/20 p-3 text-center text-xs">
+          <div>
+            <p className="text-[10px] text-stone-300">Poin</p>
+            <p className="font-extrabold text-amber-300">{member.points}</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-stone-300">Selesai</p>
+            <p className="font-extrabold text-white">{completedCount}x</p>
+          </div>
+          <div>
+            <p className="text-[10px] text-stone-300">Belanja</p>
+            <p className="font-extrabold text-white">
+              {formatRupiah(totalSpent)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Info Promo Resmi */}
+      <div className="flex items-center gap-3 rounded-2xl border border-cream-border bg-white p-3.5 shadow-sm">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-caramel-soft text-caramel">
+          <Package className="h-5 w-5" />
+        </div>
+        <div className="flex-1">
+          <p className="text-xs font-bold text-espresso">
+            Promo Resmi: Paket Bundling 10K
+          </p>
+          <p className="text-[11px] text-stone-500">
+            Pilih tepat 3 donat varian bebas hanya Rp10.000 di halaman Menu.
+          </p>
         </div>
       </div>
 
@@ -165,56 +201,6 @@ export default function AccountPage() {
           )}
         </button>
       </form>
-
-      {/* Voucher Tersedia */}
-      <section className="rounded-3xl border border-cream-border bg-white p-4 shadow-card">
-        <h3 className="mb-3 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-espresso">
-          <TicketPercent className="h-4 w-4 text-caramel" />
-          Voucher Tersedia ({VOUCHERS.length})
-        </h3>
-        <div className="space-y-2">
-          {VOUCHERS.map((v) => (
-            <div
-              key={v.id}
-              className="rounded-2xl border border-cream-border bg-cream/60 p-3"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-caramel">
-                  {v.code}
-                </span>
-                <span className="text-[10px] text-stone-400">
-                  s/d {v.validUntil}
-                </span>
-              </div>
-              <p className="mt-1 text-xs font-bold text-espresso">{v.title}</p>
-              <p className="text-[11px] text-stone-500">{v.description}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Riwayat Poin */}
-      <section className="rounded-3xl border border-cream-border bg-white p-4 shadow-card">
-        <h3 className="mb-2.5 text-xs font-extrabold uppercase tracking-wide text-espresso">
-          Riwayat Poin Terbaru
-        </h3>
-        <div className="divide-y divide-cream-border text-xs">
-          {member.pointHistory.slice(0, 5).map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between py-2 first:pt-0 last:pb-0"
-            >
-              <div>
-                <p className="font-semibold text-espresso">{item.title}</p>
-                <p className="text-[10px] text-stone-400">{item.date}</p>
-              </div>
-              <span className="font-bold text-emerald-600">
-                +{item.points}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* Shortcuts: Admin Kasir & CS WhatsApp */}
       <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { CartItem, MemberTier, Order } from "@/types";
+import { CartItem, MemberTier, Order, PaymentStatus, Product } from "@/types";
 
 export function formatRupiah(amount: number): string {
   return new Intl.NumberFormat("id-ID", {
@@ -47,21 +47,33 @@ export function getTierInfo(points: number): {
   };
 }
 
-export function formatFlavorSummary(selectedFlavors?: Record<string, number>): string {
-  if (!selectedFlavors) return "";
-  return Object.entries(selectedFlavors)
+export function formatBundleSummary(
+  bundleSelections: Record<string, number> | undefined,
+  products: Product[]
+): string {
+  if (!bundleSelections) return "";
+  return Object.entries(bundleSelections)
     .filter(([, count]) => count > 0)
-    .map(([flavor, count]) => `${flavor} (${count}x)`)
+    .map(([productId, count]) => {
+      const found = products.find((p) => p.id === productId);
+      const label = found ? found.name : productId;
+      return `${label} (${count}x)`;
+    })
     .join(", ");
 }
 
-export function formatCartItemOptions(item: CartItem): string {
+export function formatCartItemOptions(
+  item: CartItem,
+  products: Product[] = []
+): string {
   const parts: string[] = [];
+  if (item.itemKind === "bundle" && item.bundleSelections) {
+    const bundleList = formatBundleSummary(item.bundleSelections, products);
+    if (bundleList) parts.push(`Isi Paket (3 Donat): ${bundleList}`);
+  }
   if (item.selectedVariant) {
     parts.push(`Varian: ${item.selectedVariant.name}`);
   }
-  const flavors = formatFlavorSummary(item.selectedFlavors);
-  if (flavors) parts.push(`Isi Box: ${flavors}`);
   if (item.selectedToppings.length > 0) {
     parts.push(`Topping: ${item.selectedToppings.map((t) => t.name).join(", ")}`);
   }
@@ -71,7 +83,23 @@ export function formatCartItemOptions(item: CartItem): string {
   return parts.join(" • ");
 }
 
-export function buildWhatsAppOrderUrl(order: Order): string {
+export function getPaymentStatusLabel(status: PaymentStatus): string {
+  switch (status) {
+    case "sudah_dibayar":
+      return "Sudah Dibayar";
+    case "menunggu_verifikasi":
+      return "Menunggu Verifikasi";
+    case "ditolak":
+      return "Ditolak / Perlu Perbaikan";
+    default:
+      return "Belum Dibayar";
+  }
+}
+
+export function buildWhatsAppOrderUrl(
+  order: Order,
+  products: Product[] = []
+): string {
   const waNumber =
     order.outlet.whatsappNumber ||
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ||
@@ -79,7 +107,7 @@ export function buildWhatsAppOrderUrl(order: Order): string {
 
   const itemLines = order.items
     .map((item, idx) => {
-      const opts = formatCartItemOptions(item);
+      const opts = formatCartItemOptions(item, products);
       return `${idx + 1}. *${item.product.name}* x${item.quantity} = ${formatRupiah(
         item.totalPrice
       )}${opts ? `\n   _${opts}_` : ""}`;
@@ -91,16 +119,16 @@ export function buildWhatsAppOrderUrl(order: Order): string {
       ? "QRIS"
       : order.paymentMethod === "transfer"
       ? "Transfer Bank"
-      : "Bayar di Kasir";
+      : "Tunai saat Pengambilan";
 
   const message = [
-    `*PESANAN BARU - tuku.donat*`,
+    `*PESANAN PRE-ORDER - tuku.donat*`,
     `No. Order: *${order.orderNumber}*`,
     `Outlet: ${order.outlet.name}`,
     `Layanan: ${
       order.orderType === "pickup"
-        ? `Pick-up (${order.pickupTime})`
-        : `Delivery (${order.address || "-"})`
+        ? `Pick-up (${order.pickupDate} • ${order.pickupTime})`
+        : `Delivery (${order.pickupDate} • ${order.address || "-"})`
     }`,
     `Pemesan: ${order.customerName} (${order.customerPhone})`,
     ``,
@@ -109,13 +137,10 @@ export function buildWhatsAppOrderUrl(order: Order): string {
     ``,
     `Subtotal: ${formatRupiah(order.subtotal)}`,
     order.deliveryFee > 0 ? `Ongkir: ${formatRupiah(order.deliveryFee)}` : null,
-    order.discount > 0
-      ? `Diskon (${order.voucherCode}): -${formatRupiah(order.discount)}`
-      : null,
     `*Total Bayar: ${formatRupiah(order.total)}*`,
-    `Pembayaran: ${paymentLabel}`,
+    `Pembayaran: ${paymentLabel} (${getPaymentStatusLabel(order.paymentStatus)})`,
     ``,
-    `Mohon segera diproses ya kak, terima kasih!`,
+    `Mohon konfirmasi & proses pesanan ini ya kak, terima kasih!`,
   ]
     .filter((line) => line !== null)
     .join("\n");

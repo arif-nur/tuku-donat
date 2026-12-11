@@ -16,16 +16,12 @@ export function ProductDetailSheet({
   onClose,
 }: ProductDetailSheetProps) {
   const addToCart = useAppStore((s) => s.addToCart);
-  const storeFlavors = useAppStore((s) => s.donutFlavors);
 
   const [quantity, setQuantity] = useState(1);
   const [selectedVariant, setSelectedVariant] = useState<
     VariantOption | undefined
   >(undefined);
   const [selectedToppings, setSelectedToppings] = useState<ToppingOption[]>([]);
-  const [selectedFlavors, setSelectedFlavors] = useState<
-    Record<string, number>
-  >({});
   const [drinkSugar, setDrinkSugar] = useState<
     "Normal" | "Less Sugar" | "No Sugar"
   >("Normal");
@@ -33,11 +29,6 @@ export function ProductDetailSheet({
     "Normal"
   );
   const [note, setNote] = useState("");
-
-  const boxOptions =
-    product?.boxFlavorOptions && product.boxFlavorOptions.length > 0
-      ? product.boxFlavorOptions
-      : storeFlavors;
 
   useEffect(() => {
     if (!product) return;
@@ -47,23 +38,11 @@ export function ProductDetailSheet({
     setDrinkSugar("Normal");
     setDrinkIce("Normal");
     setSelectedVariant(product.variants?.[0]);
-
-    if (product.isBox && boxOptions.length > 0 && product.maxBoxChoices) {
-      const firstFlavor = boxOptions[0];
-      setSelectedFlavors({ [firstFlavor]: product.maxBoxChoices });
-    } else {
-      setSelectedFlavors({});
-    }
-  }, [product, boxOptions]);
+  }, [product]);
 
   if (!product) return null;
 
-  const totalSelectedFlavors = Object.values(selectedFlavors).reduce(
-    (sum, n) => sum + n,
-    0
-  );
-  const maxBoxChoices = product.maxBoxChoices || 0;
-  const isBoxValid = !product.isBox || totalSelectedFlavors === maxBoxChoices;
+  const isOutOfStock = !product.isAvailable || product.stock <= 0;
 
   const toggleTopping = (topping: ToppingOption) => {
     setSelectedToppings((prev) =>
@@ -73,30 +52,18 @@ export function ProductDetailSheet({
     );
   };
 
-  const adjustBoxFlavor = (flavor: string, delta: number) => {
-    setSelectedFlavors((prev) => {
-      const current = prev[flavor] || 0;
-      const next = current + delta;
-      if (next < 0) return prev;
-      if (delta > 0 && totalSelectedFlavors >= maxBoxChoices) return prev;
-      const copy = { ...prev, [flavor]: next };
-      if (next === 0) delete copy[flavor];
-      return copy;
-    });
-  };
-
   const variantDelta = selectedVariant?.priceDelta || 0;
   const toppingsSum = selectedToppings.reduce((sum, t) => sum + t.price, 0);
   const unitPrice = product.price + variantDelta + toppingsSum;
   const totalPrice = unitPrice * quantity;
 
   const handleAdd = () => {
-    if (!isBoxValid || !product.isAvailable) return;
+    if (isOutOfStock || quantity > product.stock) return;
     addToCart({
       product,
       quantity,
+      itemKind: "single",
       selectedVariant,
-      selectedFlavors: product.isBox ? selectedFlavors : undefined,
       selectedToppings,
       drinkSugar: product.isDrink ? drinkSugar : undefined,
       drinkIce: product.isDrink ? drinkIce : undefined,
@@ -135,9 +102,14 @@ export function ProductDetailSheet({
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h3 className="text-lg font-bold text-espresso">
-                {product.name}
-              </h3>
+              <div>
+                <h3 className="text-lg font-bold text-espresso">
+                  {product.name}
+                </h3>
+                <p className="mt-0.5 text-[11px] font-semibold text-stone-500">
+                  Stok tersedia: {product.stock}
+                </p>
+              </div>
               <div className="shrink-0 text-right">
                 <p className="text-base font-extrabold text-caramel">
                   {formatRupiah(product.price)}
@@ -181,67 +153,6 @@ export function ProductDetailSheet({
                           : `+${formatRupiah(variant.priceDelta)}`}
                       </span>
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Box Flavor Builder */}
-          {product.isBox && boxOptions.length > 0 && (
-            <div className="rounded-2xl border border-cream-border bg-white p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-bold text-espresso">
-                    Pilih Varian Donat Box
-                  </h4>
-                  <p className="text-[11px] text-stone-500">
-                    Pilih tepat {maxBoxChoices} donat sesuai selera
-                  </p>
-                </div>
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                    isBoxValid
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-amber-100 text-amber-700"
-                  }`}
-                >
-                  {totalSelectedFlavors}/{maxBoxChoices}
-                </span>
-              </div>
-              <div className="space-y-2.5">
-                {boxOptions.map((flavor) => {
-                  const count = selectedFlavors[flavor] || 0;
-                  return (
-                    <div
-                      key={flavor}
-                      className="flex items-center justify-between text-xs"
-                    >
-                      <span className="font-medium text-espresso">
-                        {flavor}
-                      </span>
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => adjustBoxFlavor(flavor, -1)}
-                          disabled={count === 0}
-                          className="flex h-7 w-7 items-center justify-center rounded-full border border-cream-border text-espresso disabled:opacity-30"
-                        >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="w-4 text-center font-bold">
-                          {count}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => adjustBoxFlavor(flavor, 1)}
-                          disabled={totalSelectedFlavors >= maxBoxChoices}
-                          className="flex h-7 w-7 items-center justify-center rounded-full bg-espresso text-white disabled:opacity-30"
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
                   );
                 })}
               </div>
@@ -347,7 +258,7 @@ export function ProductDetailSheet({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Contoh: Dipisah saus coklatnya / minta sendok"
+              placeholder="Contoh: Dipisah saus coklatnya"
               className="w-full rounded-xl border border-cream-border bg-cream px-3 py-2.5 text-xs text-espresso outline-none focus:border-caramel"
             />
           </div>
@@ -368,8 +279,11 @@ export function ProductDetailSheet({
             </span>
             <button
               type="button"
-              onClick={() => setQuantity((q) => q + 1)}
-              className="text-espresso"
+              onClick={() =>
+                setQuantity((q) => Math.min(product.stock, q + 1))
+              }
+              disabled={quantity >= product.stock}
+              className="text-espresso disabled:opacity-30"
             >
               <Plus className="h-4 w-4" />
             </button>
@@ -377,14 +291,12 @@ export function ProductDetailSheet({
 
           <button
             type="button"
-            disabled={!isBoxValid || !product.isAvailable}
+            disabled={isOutOfStock || quantity > product.stock}
             onClick={handleAdd}
             className="flex-1 rounded-xl bg-caramel px-4 py-3 text-sm font-bold text-white shadow transition hover:bg-caramel-hover disabled:cursor-not-allowed disabled:bg-stone-300"
           >
-            {!product.isAvailable
+            {isOutOfStock
               ? "Stok Habis"
-              : !isBoxValid
-              ? `Pilih ${maxBoxChoices - totalSelectedFlavors} rasa lagi`
               : `Tambah • ${formatRupiah(totalPrice)}`}
           </button>
         </div>

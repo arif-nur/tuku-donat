@@ -1,8 +1,4 @@
-export type ProductCategory =
-  | "best-seller"
-  | "donat"
-  | "box-hemat"
-  | "minuman";
+export type ProductCategory = "best-seller" | "donat" | "minuman";
 
 export interface ToppingOption {
   id: string;
@@ -28,9 +24,6 @@ export interface Product {
   isAvailable: boolean;
   stock: number;
   variants?: VariantOption[];
-  isBox?: boolean;
-  maxBoxChoices?: number;
-  boxFlavorOptions?: string[];
   toppings: ToppingOption[];
   isDrink?: boolean;
 }
@@ -45,16 +38,6 @@ export interface Outlet {
   whatsappNumber: string;
 }
 
-export interface Voucher {
-  id: string;
-  code: string;
-  title: string;
-  description: string;
-  discountAmount: number;
-  minPurchase: number;
-  validUntil: string;
-}
-
 export interface CartItem {
   cartId: string;
   product: Product;
@@ -62,7 +45,6 @@ export interface CartItem {
   itemKind?: "single" | "bundle";
   bundleSelections?: Record<string, number>;
   selectedVariant?: VariantOption;
-  selectedFlavors?: Record<string, number>;
   selectedToppings: ToppingOption[];
   drinkSugar?: "Normal" | "Less Sugar" | "No Sugar";
   drinkIce?: "Normal" | "Less Ice" | "No Ice";
@@ -73,6 +55,12 @@ export interface CartItem {
 
 export type OrderType = "pickup" | "delivery";
 export type PaymentMethod = "qris" | "transfer" | "cash";
+export type PaymentStatus =
+  | "belum_dibayar"
+  | "menunggu_verifikasi"
+  | "sudah_dibayar"
+  | "ditolak";
+
 export type OrderStatus =
   | "menunggu"
   | "menunggu_pembayaran"
@@ -81,28 +69,31 @@ export type OrderStatus =
   | "siap"
   | "selesai"
   | "dibatalkan";
+
 export type MenuLayoutMode = "grid" | "list";
 
 export interface Order {
   id: string;
   orderNumber: string;
-  customerUid?: string;
+  customerUid: string;
+  customerEmail?: string | null;
   items: CartItem[];
   orderType: OrderType;
   outlet: Outlet;
+  pickupDate: string;
   pickupTime: string;
   customerName: string;
   customerPhone: string;
   address?: string;
   paymentMethod: PaymentMethod;
-  paymentStatus?: "belum_dibayar" | "menunggu_verifikasi" | "sudah_dibayar" | "ditolak" | "tunai";
+  paymentStatus: PaymentStatus;
+  paymentProof?: string;
   subtotal: number;
   deliveryFee: number;
-  discount: number;
-  voucherCode?: string | null;
   total: number;
   pointsEarned: number;
   status: OrderStatus;
+  stockRestored?: boolean;
   createdAt: string;
 }
 
@@ -129,7 +120,16 @@ export interface AuthUser {
   email: string | null;
   displayName: string | null;
   phone?: string;
+  registeredAt?: string;
   isDemo?: boolean;
+}
+
+export interface CustomerRecord {
+  uid: string;
+  name: string;
+  email: string | null;
+  phone: string;
+  registeredAt: string;
 }
 
 export interface PromoBanner {
@@ -137,6 +137,5 @@ export interface PromoBanner {
   title: string;
   subtitle: string;
   badge: string;
-  voucherCode?: string;
   bgClass: string;
 }

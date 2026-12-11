@@ -20,8 +20,10 @@ import { ProductCard } from "@/components/ProductCard";
 import { OutletSelectorModal } from "@/components/OutletSelectorModal";
 import { MemberQrModal } from "@/components/MemberQrModal";
 import { ProductDetailSheet } from "@/components/ProductDetailSheet";
+import { BundleSelectorModal } from "@/components/BundleSelectorModal";
 
 export default function HomePage() {
+  const authUser = useAppStore((s) => s.authUser);
   const member = useAppStore((s) => s.member);
   const orderType = useAppStore((s) => s.orderType);
   const setOrderType = useAppStore((s) => s.setOrderType);
@@ -29,9 +31,11 @@ export default function HomePage() {
   const products = useAppStore((s) => s.products);
   const orders = useAppStore((s) => s.orders);
   const addToCart = useAppStore((s) => s.addToCart);
+  const addBundleToCart = useAppStore((s) => s.addBundleToCart);
 
   const [outletModalOpen, setOutletModalOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [bundleModalOpen, setBundleModalOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const currentOutlet =
@@ -40,7 +44,11 @@ export default function HomePage() {
   const bestSellers = products.filter(
     (p) => p.isFavorite || p.category === "best-seller"
   );
-  const lastOrder = orders[0];
+  const lastOrder = authUser
+    ? orders.find(
+        (o) => o.customerUid === authUser.uid && o.status !== "dibatalkan"
+      )
+    : undefined;
 
   return (
     <div className="space-y-5 pb-8">
@@ -188,9 +196,11 @@ export default function HomePage() {
         </div>
         <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4">
           {PROMO_BANNERS.map((banner) => (
-            <div
+            <button
+              type="button"
+              onClick={() => setBundleModalOpen(true)}
               key={banner.id}
-              className={`min-w-[84%] snap-start rounded-3xl bg-gradient-to-r ${banner.bgClass} p-4 text-white shadow-card`}
+              className={`min-w-[92%] snap-start rounded-3xl bg-gradient-to-r ${banner.bgClass} p-4 text-left text-white shadow-card transition active:scale-[0.99]`}
             >
               <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wide">
                 {banner.badge}
@@ -199,7 +209,10 @@ export default function HomePage() {
                 {banner.title}
               </h3>
               <p className="mt-1 text-xs text-white/85">{banner.subtitle}</p>
-            </div>
+              <span className="mt-3 inline-block rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-espresso">
+                Pilih 3 Donat Sekarang
+              </span>
+            </button>
           ))}
         </div>
       </section>
@@ -242,19 +255,27 @@ export default function HomePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    if (
+                      item.itemKind === "bundle" &&
+                      item.bundleSelections
+                    ) {
+                      addBundleToCart(item.bundleSelections, 1);
+                      return;
+                    }
                     addToCart({
                       product: item.product,
                       quantity: 1,
-                      selectedFlavors: item.selectedFlavors,
+                      itemKind: "single",
+                      selectedVariant: item.selectedVariant,
                       selectedToppings: item.selectedToppings,
                       drinkSugar: item.drinkSugar,
                       drinkIce: item.drinkIce,
                       note: item.note,
                       unitPrice: item.unitPrice,
                       totalPrice: item.unitPrice,
-                    })
-                  }
+                    });
+                  }}
                   className="shrink-0 rounded-xl bg-caramel-soft px-2.5 py-1.5 text-[11px] font-bold text-caramel"
                 >
                   + Tambah
@@ -308,6 +329,10 @@ export default function HomePage() {
       <ProductDetailSheet
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}
+      />
+      <BundleSelectorModal
+        open={bundleModalOpen}
+        onClose={() => setBundleModalOpen(false)}
       />
     </div>
   );

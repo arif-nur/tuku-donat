@@ -4,10 +4,11 @@ import {
   PromoBanner,
   ToppingOption,
   VariantOption,
-  Voucher,
 } from "@/types";
 
 export const DEFAULT_WHATSAPP_NUMBER = "62882017611306";
+export const BUNDLE_PRICE = 10000;
+export const BUNDLE_DONUT_COUNT = 3;
 
 export const DONUT_PORTION_VARIANTS: VariantOption[] = [
   { id: "var-regular", name: "Regular (Standar)", priceDelta: 0 },
@@ -21,21 +22,10 @@ export const DONUT_TOPPINGS: ToppingOption[] = [
   { id: "top-oreo", name: "Crumble Oreo", price: 1500 },
 ];
 
-export const INITIAL_DONUT_FLAVORS: string[] = [
-  "Red Velvet",
-  "Strawbery",
-  "Blubery",
-  "Keju",
-  "Chococrunchy",
-  "Tiramisu",
-  "Oreo",
-];
-
 export const CATEGORY_LABELS: Record<string, string> = {
   all: "Semua",
   "best-seller": "Best Seller",
   donat: "Menu Donat",
-  "box-hemat": "Box Hemat",
   minuman: "Minuman",
 };
 
@@ -135,24 +125,6 @@ export const INITIAL_PRODUCTS: Product[] = [
     variants: DONUT_PORTION_VARIANTS,
     toppings: DONUT_TOPPINGS,
   },
-  {
-    id: "box-isi-6",
-    name: "Box Isi 6 tuku.donat",
-    description:
-      "Paket hemat 6 donat bebas pilih varian rasa favoritmu sendiri.",
-    price: 22000,
-    originalPrice: 24000,
-    category: "box-hemat",
-    image:
-      "https://res.cloudinary.com/rmzgqafd/image/upload/v1794229274/kantin-sekolah/menu/uemy2iudlcoc2x95ofdk.jpg",
-    isFavorite: true,
-    isAvailable: true,
-    stock: 20,
-    isBox: true,
-    maxBoxChoices: 6,
-    boxFlavorOptions: INITIAL_DONUT_FLAVORS,
-    toppings: DONUT_TOPPINGS,
-  },
 ];
 
 export const OUTLETS: Outlet[] = [
@@ -176,14 +148,12 @@ export const OUTLETS: Outlet[] = [
   },
 ];
 
-export const VOUCHERS: Voucher[] = [];
-
 export const PROMO_BANNERS: PromoBanner[] = [
   {
-    id: "promo-1",
+    id: "promo-bundling-10k",
     title: "Paket Bundling 10K",
-    subtitle: "Pilih 3 donat dengan varian bebas hanya Rp10.000",
-    badge: "PAKET HEMAT",
+    subtitle: "Pilih tepat 3 donat varian bebas hanya Rp10.000",
+    badge: "PROMO RESMI",
     bgClass: "from-[#4A2C2A] via-[#6B3F3B] to-[#9B5035]",
   },
 ];

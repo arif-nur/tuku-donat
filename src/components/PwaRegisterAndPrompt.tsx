@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Share, X } from "lucide-react";
+import { Download, RefreshCw, Share, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -13,15 +13,44 @@ export function PwaRegisterAndPrompt() {
     useState<BeforeInstallPromptEvent | null>(null);
   const [showAndroidBanner, setShowAndroidBanner] = useState(false);
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
         .register("/sw.js", { updateViaCache: "none" })
         .then((registration) => {
+          if (registration.waiting) {
+            setWaitingWorker(registration.waiting);
+          }
+
+          registration.addEventListener("updatefound", () => {
+            const newWorker = registration.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener("statechange", () => {
+              if (
+                newWorker.state === "installed" &&
+                navigator.serviceWorker.controller
+              ) {
+                setWaitingWorker(newWorker);
+              }
+            });
+          });
+
           void registration.update();
         })
         .catch((err) => console.warn("SW registration skipped:", err));
+
+      let refreshing = false;
+      const onControllerChange = () => {
+        if (refreshing) return;
+        refreshing = true;
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        onControllerChange
+      );
     }
 
     const isStandalone =
@@ -64,6 +93,37 @@ export function PwaRegisterAndPrompt() {
     }
     setDeferredPrompt(null);
   };
+
+  const handleApplyUpdate = () => {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  };
+
+  if (waitingWorker) {
+    return (
+      <div className="fixed left-1/2 top-3 z-50 w-[calc(100%-24px)] max-w-[406px] -translate-x-1/2 rounded-2xl border border-caramel/40 bg-espresso p-3 text-white shadow-floating">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold">Versi baru tuku.donat tersedia</p>
+            <p className="text-[11px] text-stone-300">
+              Muat ulang agar tampilan & menu terbaru langsung aktif.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleApplyUpdate}
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-caramel px-3 py-1.5 text-xs font-bold text-white"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Muat Ulang
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (showAndroidBanner) {
     return (

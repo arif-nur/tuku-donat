@@ -3,7 +3,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
-  INITIAL_DONUT_FLAVORS,
+  BUNDLE_DONUT_COUNT,
+  BUNDLE_PRICE,
   INITIAL_PRODUCTS,
   OUTLETS,
 } from "@/data/mockData";
@@ -12,32 +13,38 @@ import {
   syncOrderToSupabase,
   syncProductStockToSupabase,
   updateOrderStatusInSupabase,
+  updatePaymentStatusInSupabase,
+  upsertCustomerToSupabase,
 } from "@/lib/supabase";
 import {
   AuthUser,
   CartItem,
+  CustomerRecord,
   MemberProfile,
   MenuLayoutMode,
   Order,
   OrderStatus,
   OrderType,
   PaymentMethod,
+  PaymentStatus,
   Product,
 } from "@/types";
 
 interface CreateOrderInput {
+  pickupDate: string;
   pickupTime: string;
   customerName: string;
   customerPhone: string;
   address?: string;
   paymentMethod: PaymentMethod;
+  paymentProof?: string;
 }
 
 interface AppState {
   authUser: AuthUser | null;
   authReady: boolean;
+  customers: CustomerRecord[];
   products: Product[];
-  donutFlavors: string[];
   menuLayout: MenuLayoutMode;
   orderType: OrderType;
   selectedOutletId: string;
@@ -52,12 +59,18 @@ interface AppState {
   setOrderType: (type: OrderType) => void;
   setSelectedOutlet: (outletId: string) => void;
   addToCart: (item: Omit<CartItem, "cartId">) => void;
-  addBundleToCart: (selections: Record<string, number>, quantity?: number) => boolean;
-  updateCartQty: (cartId: string, delta: number) => void;
+  addBundleToCart: (
+    selections: Record<string, number>,
+    quantity?: number
+  ) => boolean;
+  updateCartQty: (cartId: string, delta: number) => boolean;
   removeFromCart: (cartId: string) => void;
   clearCart: () => void;
-  createOrder: (input: CreateOrderInput) => Order | null;
+  createOrder: (
+    input: CreateOrderInput
+  ) => { ok: true; order: Order } | { ok: false; error: string };
   updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  updatePaymentStatus: (orderId: string, paymentStatus: PaymentStatus) => void;
   reorderFromHistory: (orderId: string) => void;
   updateMemberProfile: (name: string, phone: string) => void;
 
@@ -67,39 +80,51 @@ interface AppState {
   updateProduct: (productId: string, patch: Partial<Product>) => void;
   addProduct: (product: Product) => void;
   deleteProduct: (productId: string) => void;
-  addDonutFlavor: (flavor: string) => void;
-  removeDonutFlavor: (flavor: string) => void;
 }
 
 const DEFAULT_MEMBER: MemberProfile = {
   name: "Sobat Donat",
   phone: "0882017611306",
-  points: 180,
-  tier: "Lumer",
-  memberCode: "TKD-8824-LUMER",
-  pointHistory: [
-    {
-      id: "ph-welcome",
-      title: "Bonus Gabung Member tuku.donat",
-      points: 100,
-      date: "2026-12-01",
-    },
-    {
-      id: "ph-first",
-      title: "Reward Transaksi Pertama",
-      points: 80,
-      date: "2026-12-05",
-    },
-  ],
+  points: 0,
+  tier: "Manis",
+  memberCode: "TKD-GUEST",
+  pointHistory: [],
 };
+
+function sanitizeProducts(products: Product[]): Product[] {
+  const cleaned = products.filter(
+    (p) =>
+      p.id !== "box-isi-6" &&
+      p.id !== "box-isi-12" &&
+      (p.category as string) !== "box-hemat"
+  );
+  return cleaned.length > 0 ? cleaned : INITIAL_PRODUCTS;
+}
+
+function getReservedQtyForProduct(
+  cart: CartItem[],
+  productId: string,
+  excludeCartId?: string
+): number {
+  return cart.reduce((sum, item) => {
+    if (excludeCartId && item.cartId === excludeCartId) return sum;
+    if (item.itemKind === "bundle" && item.bundleSelections) {
+      return sum + (item.bundleSelections[productId] ?? 0) * item.quantity;
+    }
+    if (item.itemKind !== "bundle" && item.product.id === productId) {
+      return sum + item.quantity;
+    }
+    return sum;
+  }, 0);
+}
 
 export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       authUser: null,
       authReady: false,
+      customers: [],
       products: INITIAL_PRODUCTS,
-      donutFlavors: INITIAL_DONUT_FLAVORS,
       menuLayout: "grid",
       orderType: "pickup",
       selectedOutletId: OUTLETS[0].id,
@@ -108,17 +133,46 @@ export const useAppStore = create<AppState>()(
       member: DEFAULT_MEMBER,
 
       setAuthUser: (authUser) =>
-        set((state) => ({
-          authUser,
-          member: authUser
+        set((state) => {
+          if (!authUser) {
+            return { authUser: null };
+          }
+          const existing = state.customers.find((c) => c.uid === authUser.uid);
+          const customerRecord: CustomerRecord = existing
             ? {
-                ...state.member,
-                name: authUser.displayName || state.member.name,
-                phone: authUser.phone || state.member.phone,
-                memberCode: `TKD-${authUser.uid.slice(0, 4).toUpperCase()}`,
+                ...existing,
+                name: authUser.displayName || existing.name,
+                email: authUser.email ?? existing.email,
+                phone: authUser.phone || existing.phone,
               }
-            : state.member,
-        })),
+            : {
+                uid: authUser.uid,
+                name: authUser.displayName || state.member.name || "Sobat Donat",
+                email: authUser.email,
+                phone: authUser.phone || "",
+                registeredAt:
+                  authUser.registeredAt || new Date().toISOString(),
+              };
+
+          const nextCustomers = existing
+            ? state.customers.map((c) =>
+                c.uid === authUser.uid ? customerRecord : c
+              )
+            : [customerRecord, ...state.customers];
+
+          void upsertCustomerToSupabase(customerRecord);
+
+          return {
+            authUser,
+            customers: nextCustomers,
+            member: {
+              ...state.member,
+              name: customerRecord.name,
+              phone: customerRecord.phone || state.member.phone,
+              memberCode: `TKD-${authUser.uid.slice(0, 4).toUpperCase()}`,
+            },
+          };
+        }),
 
       setAuthReady: (authReady) => set({ authReady }),
 
@@ -142,19 +196,46 @@ export const useAppStore = create<AppState>()(
 
       addBundleToCart: (selections, quantity = 1) => {
         const state = get();
+        const safeQty = Math.max(1, quantity);
         const totalSelections = Object.values(selections).reduce(
           (sum, count) => sum + count,
           0
         );
-        if (totalSelections !== 3) return false;
+        if (totalSelections !== BUNDLE_DONUT_COUNT) return false;
+
+        for (const [productId, count] of Object.entries(selections)) {
+          if (count <= 0) continue;
+          const prod = state.products.find((p) => p.id === productId);
+          const alreadyReserved = getReservedQtyForProduct(
+            state.cart,
+            productId
+          );
+          if (
+            !prod ||
+            !prod.isAvailable ||
+            alreadyReserved + count * safeQty > prod.stock
+          ) {
+            return false;
+          }
+        }
+
+        const firstSelectedId = Object.keys(selections).find(
+          (id) => selections[id] > 0
+        );
+        const firstProduct = state.products.find(
+          (p) => p.id === firstSelectedId
+        );
 
         const bundleProduct: Product = {
           id: "bundle-10k",
-          name: "Paket Bundling 10K",
-          description: "Paket 3 donat dengan varian pilihan.",
-          price: 10000,
-          category: "box-hemat",
-          image: "/images/box-isi-6.svg",
+          name: "Paket Bundling 10K (3 Donat)",
+          description: "Pilih tepat 3 varian donat bebas hanya Rp10.000.",
+          price: BUNDLE_PRICE,
+          category: "donat",
+          image:
+            firstProduct?.image ||
+            INITIAL_PRODUCTS[0]?.image ||
+            "/images/donat-coklat-lumer.svg",
           isAvailable: true,
           stock: 999,
           toppings: [],
@@ -169,34 +250,80 @@ export const useAppStore = create<AppState>()(
             {
               cartId,
               product: bundleProduct,
-              quantity: Math.max(1, quantity),
+              quantity: safeQty,
               itemKind: "bundle",
               bundleSelections: selections,
               selectedToppings: [],
-              unitPrice: 10000,
-              totalPrice: 10000 * Math.max(1, quantity),
+              unitPrice: BUNDLE_PRICE,
+              totalPrice: BUNDLE_PRICE * safeQty,
             },
           ],
         });
         return true;
       },
 
-      updateCartQty: (cartId, delta) =>
-        set((state) => {
-          const updated = state.cart
-            .map((item) => {
-              if (item.cartId !== cartId) return item;
-              const nextQty = item.quantity + delta;
-              if (nextQty <= 0) return null;
-              return {
-                ...item,
-                quantity: nextQty,
-                totalPrice: item.unitPrice * nextQty,
-              };
-            })
-            .filter((item): item is CartItem => item !== null);
-          return { cart: updated };
-        }),
+      updateCartQty: (cartId, delta) => {
+        const state = get();
+        const target = state.cart.find((item) => item.cartId === cartId);
+        if (!target) return false;
+
+        const nextQty = target.quantity + delta;
+        if (nextQty <= 0) {
+          set({
+            cart: state.cart.filter((item) => item.cartId !== cartId),
+          });
+          return true;
+        }
+
+        if (delta > 0) {
+          if (target.itemKind === "bundle" && target.bundleSelections) {
+            for (const [productId, count] of Object.entries(
+              target.bundleSelections
+            )) {
+              const prod = state.products.find((p) => p.id === productId);
+              const otherReserved = getReservedQtyForProduct(
+                state.cart,
+                productId,
+                cartId
+              );
+              if (
+                !prod ||
+                !prod.isAvailable ||
+                otherReserved + count * nextQty > prod.stock
+              ) {
+                return false;
+              }
+            }
+          } else {
+            const prod = state.products.find((p) => p.id === target.product.id);
+            const otherReserved = getReservedQtyForProduct(
+              state.cart,
+              target.product.id,
+              cartId
+            );
+            if (
+              !prod ||
+              !prod.isAvailable ||
+              otherReserved + nextQty > prod.stock
+            ) {
+              return false;
+            }
+          }
+        }
+
+        set({
+          cart: state.cart.map((item) =>
+            item.cartId === cartId
+              ? {
+                  ...item,
+                  quantity: nextQty,
+                  totalPrice: item.unitPrice * nextQty,
+                }
+              : item
+          ),
+        });
+        return true;
+      },
 
       removeFromCart: (cartId) =>
         set((state) => ({
@@ -207,34 +334,40 @@ export const useAppStore = create<AppState>()(
 
       createOrder: (input) => {
         const state = get();
-        if (state.cart.length === 0) return null;
-        if (!state.authUser) return null;
+        if (state.cart.length === 0) {
+          return { ok: false, error: "Keranjang kosong." };
+        }
+        if (!state.authUser) {
+          return { ok: false, error: "Silakan login terlebih dahulu." };
+        }
 
+        // Hitung total kebutuhan stok per varian (gabungan satuan + bundling)
+        const demandByProduct: Record<string, number> = {};
         for (const item of state.cart) {
           if (item.itemKind === "bundle" && item.bundleSelections) {
             for (const [productId, count] of Object.entries(
               item.bundleSelections
             )) {
-              const product = state.products.find((p) => p.id === productId);
-              if (
-                !product ||
-                !product.isAvailable ||
-                product.stock < count * item.quantity
-              ) {
-                return null;
-              }
+              demandByProduct[productId] =
+                (demandByProduct[productId] || 0) + count * item.quantity;
             }
           } else {
-            const product = state.products.find(
-              (p) => p.id === item.product.id
-            );
-            if (
-              !product ||
-              !product.isAvailable ||
-              product.stock < item.quantity
-            ) {
-              return null;
-            }
+            demandByProduct[item.product.id] =
+              (demandByProduct[item.product.id] || 0) + item.quantity;
+          }
+        }
+
+        for (const [productId, neededQty] of Object.entries(demandByProduct)) {
+          const product = state.products.find((p) => p.id === productId);
+          if (!product || !product.isAvailable || product.stock < neededQty) {
+            return {
+              ok: false,
+              error: `Stok ${
+                product?.name || "produk"
+              } tidak mencukupi (dibutuhkan ${neededQty}, tersedia ${
+                product?.stock ?? 0
+              }).`,
+            };
           }
         }
 
@@ -242,58 +375,69 @@ export const useAppStore = create<AppState>()(
           OUTLETS.find((o) => o.id === state.selectedOutletId) || OUTLETS[0];
         const subtotal = state.cart.reduce((sum, i) => sum + i.totalPrice, 0);
         const deliveryFee = state.orderType === "delivery" ? 10000 : 0;
-
-        const discount = 0;
         const total = Math.max(0, subtotal + deliveryFee);
         const pointsEarned = Math.max(5, Math.floor(total / 2000));
         const orderNumber = `TKD-${Math.floor(1000 + Math.random() * 9000)}`;
 
+        const hasProof = Boolean(input.paymentProof?.trim());
+        const paymentStatus: PaymentStatus =
+          input.paymentMethod === "cash"
+            ? "belum_dibayar"
+            : hasProof
+            ? "menunggu_verifikasi"
+            : "belum_dibayar";
+
+        const initialOrderStatus: OrderStatus =
+          input.paymentMethod === "cash"
+            ? "menunggu"
+            : hasProof
+            ? "menunggu_verifikasi"
+            : "menunggu_pembayaran";
+
         const newOrder: Order = {
           id: `ord-${Date.now()}`,
           orderNumber,
-          customerUid: state.authUser?.uid,
+          customerUid: state.authUser.uid,
+          customerEmail: state.authUser.email,
           items: state.cart,
           orderType: state.orderType,
           outlet,
+          pickupDate: input.pickupDate,
           pickupTime: input.pickupTime,
           customerName: input.customerName || state.member.name,
           customerPhone: input.customerPhone || state.member.phone,
           address: input.address,
           paymentMethod: input.paymentMethod,
+          paymentStatus,
+          paymentProof: input.paymentProof?.trim() || undefined,
           subtotal,
           deliveryFee,
-          discount,
-          voucherCode: null,
-          paymentStatus:
-            input.paymentMethod === "cash"
-              ? "tunai"
-              : "belum_dibayar",
           total,
           pointsEarned,
-          status: "menunggu",
+          status: initialOrderStatus,
+          stockRestored: false,
           createdAt: new Date().toISOString(),
         };
 
         const nextPoints = state.member.points + pointsEarned;
         const nextTier = getTierInfo(nextPoints).tier;
 
+        const updatedCustomers = state.customers.map((c) =>
+          c.uid === state.authUser?.uid
+            ? {
+                ...c,
+                name: newOrder.customerName,
+                phone: newOrder.customerPhone,
+              }
+            : c
+        );
+
         set((prev) => ({
           orders: [newOrder, ...prev.orders],
+          customers: updatedCustomers,
           cart: [],
           products: prev.products.map((product) => {
-            const matchingItems = state.cart.filter(
-              (item) =>
-                item.itemKind !== "bundle" && item.product.id === product.id
-            );
-            const singleQty = matchingItems.reduce(
-              (sum, item) => sum + item.quantity,
-              0
-            );
-            const bundleQty = state.cart.reduce((sum, item) => {
-              if (!item.bundleSelections) return sum;
-              return sum + (item.bundleSelections[product.id] ?? 0) * item.quantity;
-            }, 0);
-            const soldQty = singleQty + bundleQty;
+            const soldQty = demandByProduct[product.id] || 0;
             if (soldQty <= 0) return product;
             const stock = Math.max(0, product.stock - soldQty);
             return {
@@ -304,8 +448,8 @@ export const useAppStore = create<AppState>()(
           }),
           member: {
             ...prev.member,
-            name: input.customerName || prev.member.name,
-            phone: input.customerPhone || prev.member.phone,
+            name: newOrder.customerName,
+            phone: newOrder.customerPhone,
             points: nextPoints,
             tier: nextTier,
             pointHistory: [
@@ -321,24 +465,111 @@ export const useAppStore = create<AppState>()(
         }));
 
         for (const product of get().products) {
-          const originallyHadStock = state.products.find(
-            (item) => item.id === product.id
-          );
-          if (originallyHadStock?.stock !== product.stock) {
+          if (demandByProduct[product.id]) {
             void syncProductStockToSupabase(product);
           }
         }
         void syncOrderToSupabase(newOrder);
-        return newOrder;
+        return { ok: true, order: newOrder };
       },
 
       updateOrderStatus: (orderId, status) => {
-        set((state) => ({
-          orders: state.orders.map((ord) =>
-            ord.id === orderId ? { ...ord, status } : ord
+        const state = get();
+        const targetOrder = state.orders.find((o) => o.id === orderId);
+        if (!targetOrder) return;
+
+        const shouldRestoreStock =
+          status === "dibatalkan" && !targetOrder.stockRestored;
+
+        const restoreByProduct: Record<string, number> = {};
+        if (shouldRestoreStock) {
+          for (const item of targetOrder.items) {
+            if (item.itemKind === "bundle" && item.bundleSelections) {
+              for (const [productId, count] of Object.entries(
+                item.bundleSelections
+              )) {
+                restoreByProduct[productId] =
+                  (restoreByProduct[productId] || 0) + count * item.quantity;
+              }
+            } else {
+              restoreByProduct[item.product.id] =
+                (restoreByProduct[item.product.id] || 0) + item.quantity;
+            }
+          }
+        }
+
+        set((prev) => ({
+          orders: prev.orders.map((ord) =>
+            ord.id === orderId
+              ? {
+                  ...ord,
+                  status,
+                  stockRestored: shouldRestoreStock ? true : ord.stockRestored,
+                }
+              : ord
+          ),
+          products: shouldRestoreStock
+            ? prev.products.map((product) => {
+                const addQty = restoreByProduct[product.id] || 0;
+                if (addQty <= 0) return product;
+                const stock = product.stock + addQty;
+                return {
+                  ...product,
+                  stock,
+                  isAvailable: stock > 0,
+                };
+              })
+            : prev.products,
+        }));
+
+        if (shouldRestoreStock) {
+          for (const product of get().products) {
+            if (restoreByProduct[product.id]) {
+              void syncProductStockToSupabase(product);
+            }
+          }
+        }
+        void updateOrderStatusInSupabase(
+          orderId,
+          status,
+          shouldRestoreStock ? true : undefined
+        );
+      },
+
+      updatePaymentStatus: (orderId, paymentStatus) => {
+        const state = get();
+        const targetOrder = state.orders.find((o) => o.id === orderId);
+        if (!targetOrder) return;
+
+        let nextOrderStatus: OrderStatus = targetOrder.status;
+        if (
+          paymentStatus === "sudah_dibayar" &&
+          (targetOrder.status === "menunggu_pembayaran" ||
+            targetOrder.status === "menunggu_verifikasi" ||
+            targetOrder.status === "menunggu")
+        ) {
+          nextOrderStatus = "disiapkan";
+        } else if (paymentStatus === "ditolak") {
+          nextOrderStatus = "menunggu_pembayaran";
+        }
+
+        set((prev) => ({
+          orders: prev.orders.map((ord) =>
+            ord.id === orderId
+              ? {
+                  ...ord,
+                  paymentStatus,
+                  status: nextOrderStatus,
+                }
+              : ord
           ),
         }));
-        void updateOrderStatusInSupabase(orderId, status);
+
+        void updatePaymentStatusInSupabase(
+          orderId,
+          paymentStatus,
+          nextOrderStatus
+        );
       },
 
       reorderFromHistory: (orderId) => {
@@ -358,13 +589,26 @@ export const useAppStore = create<AppState>()(
       },
 
       updateMemberProfile: (name, phone) =>
-        set((state) => ({
-          member: {
-            ...state.member,
-            name: name.trim() || state.member.name,
-            phone: phone.trim() || state.member.phone,
-          },
-        })),
+        set((state) => {
+          const nextName = name.trim() || state.member.name;
+          const nextPhone = phone.trim() || state.member.phone;
+          const nextCustomers = state.authUser
+            ? state.customers.map((c) =>
+                c.uid === state.authUser?.uid
+                  ? { ...c, name: nextName, phone: nextPhone }
+                  : c
+              )
+            : state.customers;
+
+          return {
+            customers: nextCustomers,
+            member: {
+              ...state.member,
+              name: nextName,
+              phone: nextPhone,
+            },
+          };
+        }),
 
       toggleProductAvailability: (productId) => {
         let updatedTarget: Product | undefined;
@@ -415,35 +659,26 @@ export const useAppStore = create<AppState>()(
         set((state) => ({
           products: state.products.filter((p) => p.id !== productId),
         })),
-
-      addDonutFlavor: (flavor) => {
-        const trimmed = flavor.trim();
-        if (!trimmed) return;
-        set((state) => {
-          if (state.donutFlavors.includes(trimmed)) return state;
-          const nextFlavors = [...state.donutFlavors, trimmed];
-          return {
-            donutFlavors: nextFlavors,
-            products: state.products.map((p) =>
-              p.isBox ? { ...p, boxFlavorOptions: nextFlavors } : p
-            ),
-          };
-        });
-      },
-
-      removeDonutFlavor: (flavor) =>
-        set((state) => {
-          const nextFlavors = state.donutFlavors.filter((f) => f !== flavor);
-          return {
-            donutFlavors: nextFlavors,
-            products: state.products.map((p) =>
-              p.isBox ? { ...p, boxFlavorOptions: nextFlavors } : p
-            ),
-          };
-        }),
     }),
     {
       name: "tuku-donat-storage-v2",
+      version: 3,
+      migrate: (persistedState: unknown) => {
+        const state = (persistedState || {}) as Partial<AppState>;
+        return {
+          ...state,
+          products: state.products
+            ? sanitizeProducts(state.products)
+            : INITIAL_PRODUCTS,
+          cart: (state.cart || []).filter(
+            (item) =>
+              item.product?.id !== "box-isi-6" &&
+              item.product?.id !== "box-isi-12" &&
+              (item.product?.category as string) !== "box-hemat"
+          ),
+          customers: state.customers || [],
+        };
+      },
     }
   )
 );

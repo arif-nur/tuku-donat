@@ -1,9 +1,5 @@
-const CACHE_NAME = "tuku-donat-v2";
+const CACHE_NAME = "tuku-donat-v3";
 const STATIC_ASSETS = [
-  "/",
-  "/menu",
-  "/orders",
-  "/account",
   "/offline.html",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
@@ -31,46 +27,53 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
 
+  const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  // Navigasi HTML selalu ambil versi terbaru dari server (no-store)
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request)
-        .then(async (response) => {
-          if (response && response.status === 200) {
-            const copy = response.clone();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(request, copy);
-          }
-          return response;
-        })
-        .catch(async () => {
+      fetch(new Request(request, { cache: "no-store" })).catch(async () => {
         const cached = await caches.match(request);
         if (cached) return cached;
         return caches.match("/offline.html");
-        })
+      })
     );
     return;
   }
 
+  // Asset statis & gambar: network-first dengan fallback cache
   event.respondWith(
     fetch(request)
-        .then((response) => {
-          if (
-            response &&
-            response.status === 200 &&
-            response.type === "basic"
-          ) {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          return cached || caches.match("/offline.html");
-        })
+      .then((response) => {
+        if (
+          response &&
+          response.status === 200 &&
+          response.type === "basic" &&
+          (url.pathname.startsWith("/_next/static/") ||
+            url.pathname.startsWith("/icons/") ||
+            url.pathname.startsWith("/images/"))
+        ) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached = await caches.match(request);
+        return cached || caches.match("/offline.html");
+      })
   );
 });
