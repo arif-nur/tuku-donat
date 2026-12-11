@@ -1,4 +1,4 @@
-const CACHE_NAME = "tuku-donat-v1";
+const CACHE_NAME = "tuku-donat-v2";
 const STATIC_ASSETS = [
   "/",
   "/menu",
@@ -37,19 +37,26 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => {
+      fetch(request)
+        .then(async (response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, copy);
+          }
+          return response;
+        })
+        .catch(async () => {
         const cached = await caches.match(request);
         if (cached) return cached;
         return caches.match("/offline.html");
-      })
+        })
     );
     return;
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
+    fetch(request)
         .then((response) => {
           if (
             response &&
@@ -61,7 +68,9 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(() => caches.match("/offline.html"));
-    })
+        .catch(async () => {
+          const cached = await caches.match(request);
+          return cached || caches.match("/offline.html");
+        })
   );
 });

@@ -17,7 +17,10 @@ export function PwaRegisterAndPrompt() {
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
-        .register("/sw.js")
+        .register("/sw.js", { updateViaCache: "none" })
+        .then((registration) => {
+          void registration.update();
+        })
         .catch((err) => console.warn("SW registration skipped:", err));
     }
 
