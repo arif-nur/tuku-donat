@@ -154,6 +154,7 @@ export const PROMO_BANNERS: PromoBanner[] = [
     title: "Paket Bundling 10K",
     subtitle: "Pilih tepat 3 donat varian bebas hanya Rp10.000",
     badge: "PROMO RESMI",
+    image: "/images/bundling-10k-3-donuts.jpg",
     bgClass: "from-[#4A2C2A] via-[#6B3F3B] to-[#9B5035]",
   },
 ];

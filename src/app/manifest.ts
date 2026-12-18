@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "tuku.donat — Pesan Donat & Kopi Tanpa Antre",
+    name: "tuku.donat — Pesan Donat Tanpa Antre",
     short_name: "tuku.donat",
     description:
-      "Aplikasi PWA resmi tuku.donat untuk pesan donat kentang lumer, box hemat, dan kopi susu secara cepat.",
+      "Aplikasi PWA resmi tuku.donat untuk pesan donat pilihan dan Paket Bundling 10K (3 donat Rp10.000).",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",

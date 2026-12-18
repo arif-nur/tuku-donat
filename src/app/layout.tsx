@@ -6,9 +6,9 @@ import { PwaRegisterAndPrompt } from "@/components/PwaRegisterAndPrompt";
 import { AuthProvider } from "@/components/AuthProvider";
 
 export const metadata: Metadata = {
-  title: "tuku.donat — Pesan Donat & Kopi Tanpa Antre",
+  title: "tuku.donat — Pesan Donat Tanpa Antre",
   description:
-    "Aplikasi PWA resmi tuku.donat. Pesan donat kentang lumer, box hemat, dan kopi susu untuk Pick-up atau Delivery.",
+    "Aplikasi PWA resmi tuku.donat. Pesan donat pilihan dan Paket Bundling 10K (3 donat Rp10.000) untuk Pick-up atau Delivery.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",

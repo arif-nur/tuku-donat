@@ -137,5 +137,6 @@ export interface PromoBanner {
   title: string;
   subtitle: string;
   badge: string;
+  image: string;
   bgClass: string;
 }

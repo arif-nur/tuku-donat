@@ -181,9 +181,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Official Bundle Carousel */}
-      <section>
-        <div className="mb-2.5 flex items-center justify-between px-4">
+      {/* Official Bundle Banner */}
+      <section className="px-4">
+        <div className="mb-2.5 flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-espresso">
             Paket Resmi Tuku Donat
           </h2>
@@ -194,24 +194,35 @@ export default function HomePage() {
             Pakai Sekarang
           </Link>
         </div>
-        <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4">
+        <div className="space-y-3">
           {PROMO_BANNERS.map((banner) => (
             <button
               type="button"
               onClick={() => setBundleModalOpen(true)}
               key={banner.id}
-              className={`min-w-[92%] snap-start rounded-3xl bg-gradient-to-r ${banner.bgClass} p-4 text-left text-white shadow-card transition active:scale-[0.99]`}
+              className={`flex w-full items-center justify-between gap-3 rounded-3xl bg-gradient-to-r ${banner.bgClass} p-4 text-left text-white shadow-card transition active:scale-[0.99]`}
             >
-              <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wide">
-                {banner.badge}
-              </span>
-              <h3 className="mt-2 text-base font-extrabold leading-snug">
-                {banner.title}
-              </h3>
-              <p className="mt-1 text-xs text-white/85">{banner.subtitle}</p>
-              <span className="mt-3 inline-block rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-espresso">
-                Pilih 3 Donat Sekarang
-              </span>
+              <div className="min-w-0 flex-1">
+                <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold tracking-wide">
+                  {banner.badge}
+                </span>
+                <h3 className="mt-2 text-base font-extrabold leading-snug">
+                  {banner.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-white/85">
+                  {banner.subtitle}
+                </p>
+                <span className="mt-3 inline-block rounded-xl bg-white px-3 py-1.5 text-[11px] font-extrabold text-espresso shadow-sm">
+                  Pilih 3 Donat Sekarang
+                </span>
+              </div>
+              <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl border border-white/25 bg-[#FAF8F5] shadow-md sm:h-32 sm:w-32">
+                <img
+                  src={banner.image}
+                  alt={banner.title}
+                  className="h-full w-full object-cover"
+                />
+              </div>
             </button>
           ))}
         </div>
